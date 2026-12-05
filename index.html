@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quran Reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Newsreader:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f0f8;--panel:#fff;--ink:#1b1a33;--mute:#66647f;--line:#dcdaec;--accent:#4b3fbf;--gold:#b5651d;--hl:#e8e5f9}
+@media (prefers-color-scheme:dark){:root{--bg:#12111f;--panel:#1b1a2e;--ink:#ebeaf7;--mute:#9d9bb8;--line:#2c2a45;--accent:#9b8cff;--gold:#e0a458;--hl:#25234a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Newsreader",Georgia,serif;display:flex}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+aside{width:320px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+aside header{padding:18px 16px 10px}
+h1{font-size:22px;margin:0 0 10px;font-weight:600}
+.field{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+#list{overflow:auto;flex:1;padding:6px 8px 20px;margin:0;list-style:none}
+#list button{width:100%;display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;text-align:left;border:0;background:none;padding:9px 8px;border-radius:8px}
+#list button:hover{background:var(--hl)}
+#list button[aria-current=true]{background:var(--hl);box-shadow:inset 3px 0 var(--accent)}
+.n{color:var(--gold);font-variant-numeric:tabular-nums}
+.ar-name{font-family:"Amiri Quran",serif;font-size:20px}
+.sub{display:block;color:var(--mute);font-size:13px}
+main{flex:1;overflow:auto;height:100%}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px}
+.bar button,.bar select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px}
+.bar .grow{flex:1}
+#menu{display:none}
+.wrap{max-width:820px;margin:0 auto;padding:28px 20px 80px}
+.title{text-align:center;margin-bottom:26px}
+.title .big{font-family:"Amiri Quran",serif;font-size:56px;line-height:1.4;margin:0}
+.title p{margin:0;color:var(--mute)}
+.bismillah{font-family:"Amiri Quran",serif;font-size:34px;text-align:center;margin:18px 0 10px;color:var(--accent)}
+.ayah{padding:18px 4px;border-bottom:1px solid var(--line)}
+.ayah.playing{background:var(--hl);border-radius:10px;padding:18px 14px}
+.ayah .ar{font-family:"Amiri Quran",serif;direction:rtl;text-align:right;font-size:var(--fs,34px);line-height:2.1;margin:0}
+.ayah .en{margin:6px 0 0;font-size:18px;line-height:1.6}
+.ayah .tools{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--mute);font-size:14px}
+.tools button{border:1px solid var(--line);background:none;border-radius:20px;padding:2px 12px}
+.tools .num{color:var(--gold);font-weight:600;margin-right:4px}
+.tools .on{color:var(--accent);border-color:var(--accent)}
+.hide-en .en{display:none}
+.msg{text-align:center;color:var(--mute);padding:60px 0}
+.hit{padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.hit small{color:var(--gold)}
+@media (max-width:760px){
+ aside{position:fixed;inset:0 25% 0 0;z-index:20;transform:translateX(-100%);transition:transform .2s;width:auto;max-width:340px}
+ body.open aside{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}
+ #menu{display:inline-block}
+ .title .big{font-size:42px}
+}
+@media (prefers-reduced-motion:reduce){aside{transition:none}}
+
+#fullbar{background:var(--hl);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 16px}
+#fullbar p{margin:0 0 8px}
+#fullbar audio{width:100%}
+.full-mode [data-act=play],.full-mode #playAll{display:none}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:22px 24px;width:min(400px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0 0 10px;font-weight:600}
+dialog label{display:block;margin:10px 0;font-size:15px}
+dialog .field{margin-top:4px}
+dialog button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 14px;margin:4px 6px 4px 0}
+dialog button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+dialog button.link{border:0;background:none;color:var(--accent);padding:0;text-decoration:underline}
+dialog .x{text-align:right;margin:-8px -8px 0 0}
+dialog .small{color:var(--mute);font-size:13px}
+dialog .err{color:#c0392b;min-height:1.2em;margin:4px 0}
+</style>
+</head>
+<body>
+<aside aria-label="Surah list">
+ <header>
+  <h1>Quran Reader</h1>
+  <input id="filter" class="field" type="search" placeholder="Filter surahs by name or number" aria-label="Filter surahs">
+ </header>
+ <ul id="list"></ul>
+</aside>
+<main id="main">
+ <div class="bar">
+  <button id="menu" aria-label="Open surah list">Surahs</button>
+  <form id="searchForm" class="grow" style="display:flex;gap:8px">
+   <input id="q" class="field" type="search" placeholder="Search the translation (e.g. patience)" aria-label="Search verses">
+   <button type="submit">Search</button>
+  </form>
+  <button id="toggleEn" aria-pressed="true">Translation</button>
+  <select id="size" aria-label="Arabic text size">
+   <option value="28px">Small</option><option value="34px" selected>Medium</option><option value="44px">Large</option>
+  </select>
+  <select id="reciter" aria-label="Reciter"><option value="ar.alafasy">Mishary Alafasy</option><option value="ar.abdulbasitmurattal">Abdul Basit (Murattal)</option><option value="ar.abdurrahmaansudais">Abdurrahman As-Sudais</option><option value="ar.saoodshuraym">Saud Ash-Shuraim</option><option value="ar.husary">Mahmoud Khalil Al-Husary</option><option value="ar.minshawi">Mohamed Siddiq Al-Minshawi</option><option value="ar.mahermuaiqly">Maher Al-Muaiqly</option><option value="ar.ahmedajamy">Ahmed Al-Ajmi</option><option value="ar.hudhaify">Ali Al-Hudhaify</option><option value="ar.muhammadayyoub">Muhammad Ayyoub</option><option value="ar.shaatree">Abu Bakr Ash-Shatri</option><option value="mp3q:mossad">Abdulrahman Mossad (full surah)</option></select>
+  <button id="acctBtn">Sign in</button>
+  <button id="playAll">Play surah</button>
+ </div>
+ <div class="wrap" id="view"><p class="msg">Loading…</p></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+ <form method="dialog" class="x"><button aria-label="Close">Close</button></form>
+ <div id="dlgBody"></div>
+</dialog>
+<script>
+const API = "https://api.alquran.cloud/v1";
+const $ = s => document.querySelector(s);
+const view = $("#view"), list = $("#list");
+let surahs = [], current = null, ayahs = [], audio = new Audio(), playingIdx = -1, playAll = false;
+let marks = [];
+let reciter = "ar.alafasy";
+const apiReciter = () => reciter.startsWith("mp3q") ? "ar.alafasy" : reciter;
+let mp3qList = null;
+try { reciter = localStorage.getItem("quran-reciter") || reciter; } catch (e) {}
+try { marks = JSON.parse(localStorage.getItem("quran-marks") || "[]"); } catch (e) {}
+const saveMarks = () => { try { localStorage.setItem("quran-marks", JSON.stringify(marks)); } catch (e) {} };
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const get = async path => {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error("Request failed (" + r.status + ")");
+  return (await r.json()).data;
+};
+
+async function init() {
+  try {
+    surahs = await get("/surah");
+    renderList(surahs);
+    const n = parseInt(location.hash.slice(1)) || 1;
+    openSurah(n >= 1 && n <= 114 ? n : 1);
+  } catch (e) {
+    view.innerHTML = '<p class="msg">Could not load the surah list. Check your internet connection and reload the page.</p>';
+  }
+}
+
+function renderList(items) {
+  list.innerHTML = items.map(s => `<li><button data-n="${s.number}" ${current === s.number ? 'aria-current="true"' : ""}>
+    <span class="n">${s.number}</span>
+    <span>${esc(s.englishName)}<span class="sub">${esc(s.englishNameTranslation)} · ${s.numberOfAyahs} verses</span></span>
+    <span class="ar-name">${s.name.replace("سورة", "").trim()}</span></button></li>`).join("");
+}
+
+list.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { openSurah(+b.dataset.n); document.body.classList.remove("open"); }
+});
+
+$("#filter").addEventListener("input", e => {
+  const v = e.target.value.trim().toLowerCase();
+  renderList(surahs.filter(s => !v || String(s.number) === v ||
+    s.englishName.toLowerCase().includes(v) || s.englishNameTranslation.toLowerCase().includes(v)));
+});
+
+async function openSurah(n, scrollTo) {
+  stopAudio();
+  current = n;
+  location.hash = n;
+  renderList(surahs.filter(s => !$("#filter").value || true).length ? filtered() : surahs);
+  view.innerHTML = '<p class="msg">Loading surah…</p>';
+  try {
+    const d = await get(`/surah/${n}/editions/quran-uthmani,en.sahih,${apiReciter()}`);
+    const [ar, en, au] = d;
+    ayahs = ar.ayahs.map((a, i) => {
+      let text = a.text;
+      if (i === 0 && n !== 1 && n !== 9) text = text.split(" ").slice(4).join(" ");
+      return { n: a.numberInSurah, ar: text, en: en.ayahs[i].text, audio: au.ayahs[i].audio };
+    });
+    const info = surahs[n - 1];
+    view.innerHTML = `<div class="title"><p class="big">${ar.name}</p>
+      <h2 style="margin:0;font-weight:600">${esc(info.englishName)}</h2>
+      <p>${esc(info.englishNameTranslation)} · ${info.revelationType} · ${info.numberOfAyahs} verses</p></div>
+      ${n !== 1 && n !== 9 ? '<p class="bismillah">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p>' : ""}
+      <div id="ayahs">${ayahs.map((a, i) => `<article class="ayah" id="a${a.n}" data-i="${i}">
+        <p class="ar" lang="ar">${a.ar}</p><p class="en">${esc(a.en)}</p>
+        <div class="tools"><span class="num">${n}:${a.n}</span>
+        <button data-act="play">Play</button>
+        <button data-act="mark" class="${isMarked(n, a.n) ? "on" : ""}">${isMarked(n, a.n) ? "Saved" : "Save"}</button>
+        <button data-act="copy">Copy</button></div></article>`).join("")}</div>`;
+    applySize();
+    fullMode();
+    if (scrollTo) document.getElementById("a" + scrollTo)?.scrollIntoView({ block: "center" });
+    else $("#main").scrollTo(0, 0);
+    document.title = info.englishName + " · Quran Reader";
+  } catch (e) {
+    view.innerHTML = '<p class="msg">Could not load this surah. Check your connection and try again.</p>';
+  }
+}
+const filtered = () => {
+  const v = $("#filter").value.trim().toLowerCase();
+  return surahs.filter(s => !v || String(s.number) === v ||
+    s.englishName.toLowerCase().includes(v) || s.englishNameTranslation.toLowerCase().includes(v));
+};
+
+const isMarked = (s, a) => marks.some(m => m.s === s && m.a === a);
+
+view.addEventListener("click", async e => {
+  const hit = e.target.closest(".hit");
+  if (hit) return openSurah(+hit.dataset.s, +hit.dataset.a);
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const i = +b.closest(".ayah").dataset.i, a = ayahs[i];
+  if (b.dataset.act === "play") { playAll = false; playAyah(i); }
+  if (b.dataset.act === "mark") {
+    if (isMarked(current, a.n)) marks = marks.filter(m => !(m.s === current && m.a === a.n));
+    else marks.push({ s: current, a: a.n });
+    saveMarks();
+    b.classList.toggle("on", isMarked(current, a.n));
+    b.textContent = isMarked(current, a.n) ? "Saved" : "Save";
+  }
+  if (b.dataset.act === "copy") {
+    try { await navigator.clipboard.writeText(`${a.ar}\n${a.en}\n(${surahs[current - 1].englishName} ${current}:${a.n})`); b.textContent = "Copied"; }
+    catch (err) { b.textContent = "Copy failed"; }
+    setTimeout(() => b.textContent = "Copy", 1500);
+  }
+});
+
+function playAyah(i) {
+  if (i >= ayahs.length) return stopAudio();
+  document.querySelector(".ayah.playing")?.classList.remove("playing");
+  playingIdx = i;
+  const el = document.getElementById("a" + ayahs[i].n);
+  el.classList.add("playing");
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  audio.src = ayahs[i].audio;
+  audio.play().catch(() => { $("#playAll").textContent = "Play surah"; });
+  $("#playAll").textContent = "Stop";
+}
+function stopAudio() {
+  audio.pause(); playingIdx = -1; playAll = false;
+  document.querySelector(".ayah.playing")?.classList.remove("playing");
+  $("#playAll").textContent = "Play surah";
+}
+audio.addEventListener("ended", () => { if (playAll) playAyah(playingIdx + 1); else stopAudio(); });
+
+$("#playAll").addEventListener("click", () => {
+  if (playingIdx >= 0) stopAudio();
+  else if (ayahs.length) { playAll = true; playAyah(0); }
+});
+
+$("#searchForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("#q").value.trim();
+  if (q.length < 3) return;
+  stopAudio();
+  view.innerHTML = '<p class="msg">Searching…</p>';
+  try {
+    const d = await get(`/search/${encodeURIComponent(q)}/all/en.sahih`);
+    const rows = d.matches.slice(0, 50);
+    view.innerHTML = `<h2 style="font-weight:600">${d.count} results for “${esc(q)}”</h2>` +
+      rows.map(m => `<div class="hit" data-s="${m.surah.number}" data-a="${m.numberInSurah}" tabindex="0">
+        <small>${esc(m.surah.englishName)} ${m.surah.number}:${m.numberInSurah}</small><div>${esc(m.text)}</div></div>`).join("") +
+      (d.count > 50 ? '<p class="msg">Showing the first 50 results. Try a more specific word.</p>' : "");
+  } catch (err) {
+    view.innerHTML = '<p class="msg">No results found. Try a different English word.</p>';
+  }
+});
+
+$("#toggleEn").addEventListener("click", e => {
+  const hidden = view.classList.toggle("hide-en");
+  e.target.setAttribute("aria-pressed", String(!hidden));
+});
+function applySize() { view.style.setProperty("--fs", $("#size").value); }
+$("#size").addEventListener("change", applySize);
+$("#menu").addEventListener("click", () => document.body.classList.toggle("open"));
+addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1)); if (n && n !== current && n <= 114) openSurah(n); });
+
+$("#reciter").value = reciter;
+$("#reciter").addEventListener("change", async e => {
+  reciter = e.target.value;
+  try { localStorage.setItem("quran-reciter", reciter); } catch (err) {}
+  const wasPlaying = playingIdx >= 0, idx = Math.max(playingIdx, 0);
+  stopAudio();
+  fullMode();
+  if (reciter.startsWith("mp3q")) return;
+  try {
+    const d = await get(`/surah/${current}/${reciter}`);
+    d.ayahs.forEach((a, i) => { if (ayahs[i]) ayahs[i].audio = a.audio; });
+    if (wasPlaying) { playAll = true; playAyah(idx); }
+  } catch (err) { alert("Could not load this reciter. Try another one."); }
+});
+
+// Full-surah recitations from mp3quran.net (Abdulrahman Mossad)
+async function fullMode() {
+  document.getElementById("fullbar")?.remove();
+  const on = reciter.startsWith("mp3q");
+  document.body.classList.toggle("full-mode", on);
+  if (!on || !ayahs.length) return;
+  const bar = document.createElement("div");
+  bar.id = "fullbar";
+  bar.innerHTML = "<p>Loading Abdulrahman Mossad recitation…</p>";
+  view.querySelector(".title")?.after(bar);
+  try {
+    if (!mp3qList) {
+      const r = await fetch("https://www.mp3quran.net/api/v3/reciters?language=eng");
+      mp3qList = (await r.json()).reciters;
+    }
+    const norm = s => s.toLowerCase().replace(/[^a-z]/g, "");
+    const rec = mp3qList.find(x => { const t = norm(x.name); return t.includes("rahman") && /mo?u?s+a+'?d/.test(t.replace("rahman", "")); });
+    const mo = rec && rec.moshaf.find(m => m.surah_list.split(",").includes(String(current)));
+    if (!mo) { bar.innerHTML = "<p>Abdulrahman Mossad has no recording of this surah here. Try Surah 23 (Al-Mu’minun), 19, 10, 29 or 87, or pick another reciter.</p>"; return; }
+    const url = mo.server + String(current).padStart(3, "0") + ".mp3";
+    bar.innerHTML = `<p>${esc(rec.name)} · full surah</p><audio controls preload="none" src="${url}"></audio>`;
+  } catch (err) {
+    bar.innerHTML = "<p>Could not load this recitation. Check your internet connection and try again.</p>";
+  }
+}
+
+// ---- Demo sign-in: accounts are saved only in this browser ----
+// To make it real, replace signUp/signIn below with Supabase Auth calls.
+let users = {}, me = null;
+try { users = JSON.parse(localStorage.getItem("quran-users") || "{}"); me = localStorage.getItem("quran-me"); } catch (e) {}
+const saveUsers = () => { try { localStorage.setItem("quran-users", JSON.stringify(users)); me ? localStorage.setItem("quran-me", me) : localStorage.removeItem("quran-me"); } catch (e) {} };
+async function hashPw(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function refreshBar() { $("#acctBtn").textContent = me ? "Signed in: " + me.split("@")[0] : "Sign in"; }
+function openDlg(html) { $("#dlgBody").innerHTML = html; if (!$("#dlg").open) $("#dlg").showModal(); }
+function authView(up) {
+  openDlg(`<h2 id="dlgTitle">${up ? "Create account" : "Sign in"}</h2>
+   <form id="authForm">
+    <label>Email<input class="field" type="email" name="email" required autocomplete="email"></label>
+    <label>Password<input class="field" type="password" name="pw" minlength="6" required autocomplete="${up ? "new-password" : "current-password"}"></label>
+    <p id="authErr" class="err" role="alert"></p>
+    <button class="primary" type="submit">${up ? "Create account" : "Sign in"}</button>
+   </form>
+   <p><button class="link" id="swap">${up ? "I already have an account" : "Create a new account"}</button></p>
+   <p class="small">Demo: accounts are saved in this browser only.</p>`);
+  $("#swap").onclick = () => authView(!up);
+  $("#authForm").onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), email = f.get("email").trim().toLowerCase(), h = await hashPw(f.get("pw"));
+    if (up) {
+      if (users[email]) return $("#authErr").textContent = "This email already has an account. Sign in instead.";
+      users[email] = { h };
+    } else if (!users[email] || users[email].h !== h) {
+      return $("#authErr").textContent = "Email or password is wrong. Check both and try again.";
+    }
+    me = email; saveUsers(); refreshBar(); $("#dlg").close();
+  };
+}
+function accountView() {
+  openDlg(`<h2 id="dlgTitle">Your account</h2><p>${esc(me)}</p>
+   <p>Bookmarks and reciter choice are saved on this device.</p>
+   <button id="out">Sign out</button>`);
+  $("#out").onclick = () => { me = null; saveUsers(); refreshBar(); $("#dlg").close(); };
+}
+$("#acctBtn").onclick = () => me ? accountView() : authView(false);
+refreshBar();
+
+init();
+</script>
+</body>
+</html>
